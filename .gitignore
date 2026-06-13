@@ -1,0 +1,15 @@
+.terraform/
+.terraform.lock.hcl
+*.tfvars
+*.tfstate
+*.tfstate.backup
+*.pem
+*.key
+id_rsa
+.vault_pass
+*vault*pass*
+
+ansible/inventory/*.retry
+ansible/inventory/*.json
+
+*.log

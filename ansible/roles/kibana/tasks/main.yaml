@@ -1,0 +1,36 @@
+# Installing Docker and running the Kibana container.
+---
+- name: Copy local Kibana Docker image
+  ansible.builtin.copy:
+    src: kibana.tar
+    dest: /tmp/kibana.tar
+    mode: '0644'
+  become: yes
+
+- name: Load Docker image from file
+  community.docker.docker_image:
+    load_path: /tmp/kibana.tar
+    name: docker.elastic.co/kibana/kibana:9.0.4
+    state: present
+    source: load
+    timeout: 300
+  become: yes
+
+- name: Remove temporary image file
+  ansible.builtin.file:
+    path: /tmp/kibana.tar
+    state: absent
+  become: yes
+
+- name: Run Kibana Docker container
+  community.docker.docker_container:
+    name: kibana
+    image: docker.elastic.co/kibana/kibana:9.0.4
+    state: started
+    recreate: yes
+    ports:
+      - "5601:5601"
+    env:
+      ELASTICSEARCH_HOSTS: "http://{{ hostvars[groups['elasticsearch'][0]]['ansible_host'] }}:9200"
+    restart_policy: always
+  become: yes

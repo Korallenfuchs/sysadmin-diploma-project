@@ -1,0 +1,61 @@
+---
+- name: Copy local Filebeat Docker image
+  ansible.builtin.copy:
+    src: filebeat.tar
+    dest: /tmp/filebeat.tar
+    mode: '0644'
+  become: yes
+
+- name: Load Docker image from file
+  community.docker.docker_image:
+    load_path: /tmp/filebeat.tar
+    name: docker.elastic.co/beats/filebeat:9.0.4
+    state: present
+    source: load
+  become: yes
+
+- name: Remove temporary image file
+  ansible.builtin.file:
+    path: /tmp/filebeat.tar
+    state: absent
+  become: yes
+
+- name: Creating Directories for Filebeat
+  ansible.builtin.file:
+    path: /etc/filebeat
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  become: yes
+
+- name: Copying Filebeat Configuration File
+  ansible.builtin.template:
+    src: filebeat.yml.j2
+    dest: /etc/filebeat/filebeat.yml
+  notify: restart filebeat
+  become: yes
+
+- name: Run Filebeat Docker container
+  community.docker.docker_container:
+    name: filebeat
+    image: docker.elastic.co/beats/filebeat:9.0.4
+    state: started
+    restart_policy: always
+    user: root
+    volumes:
+      - /etc/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro # Copying our config into the container
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro # For Docker log collection
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log/nginx:/var/log/nginx:ro # Mounting the directory with Nginx logs
+    command: ["-e", "--strict.perms=false"]
+    networks:
+      - name: host
+  become: yes
+
+- name: Run filebeat setup to configure Elasticsearch and Kibana
+  community.docker.docker_container_exec:
+    container: filebeat
+    command: "filebeat setup -E setup.ilm.overwrite=true"
+  when: inventory_hostname == groups['web_servers'][0] # Executing once, only on the first host
+  become: yes
